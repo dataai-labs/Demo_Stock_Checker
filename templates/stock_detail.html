@@ -1,0 +1,336 @@
+{% extends "base.html" %}
+
+{% block title %}{{ stock.name }} ({{ stock.full_ticker }}) - StockPulse{% endblock %}
+
+{% block content %}
+<div class="mb-6">
+    <a href="/" class="inline-flex items-center text-gray-400 hover:text-indigo-400 transition text-sm">
+        <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+        </svg>
+        Back to Search
+    </a>
+</div>
+
+<!-- Stock Header -->
+<div class="glass rounded-2xl p-6 sm:p-8 mb-6">
+    <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+        <div>
+            <div class="flex items-center gap-3 mb-1">
+                <h1 class="text-2xl sm:text-3xl font-bold">{{ stock.long_name or stock.name }}</h1>
+            </div>
+            <div class="flex items-center gap-3 text-gray-400 text-sm">
+                <span class="bg-white/10 px-2 py-0.5 rounded font-mono">{{ stock.full_ticker }}</span>
+                {% if stock.sector %}
+                <span>{{ stock.sector }}</span>
+                {% endif %}
+                {% if stock.exchange %}
+                <span>&bull; {{ stock.exchange }}</span>
+                {% endif %}
+            </div>
+        </div>
+        <div class="text-right">
+            {% if stock.price %}
+            <div class="text-3xl sm:text-4xl font-bold">
+                {{ stock.currency }} {{ "%.2f"|format(stock.price) }}
+            </div>
+            {% if stock.change is not none %}
+            <div class="text-lg mt-1 {% if stock.change >= 0 %}text-green-400{% else %}text-red-400{% endif %}">
+                {% if stock.change >= 0 %}+{% endif %}{{ stock.change }}
+                ({% if stock.change_percent >= 0 %}+{% endif %}{{ stock.change_percent }}%)
+            </div>
+            {% endif %}
+            {% else %}
+            <div class="text-2xl text-gray-500">Price unavailable</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Chart Section -->
+<div class="glass rounded-2xl p-6 mb-6">
+    <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-semibold">Price Chart</h2>
+        <div class="flex gap-1" id="period-buttons">
+            <button data-period="5d" class="period-btn px-3 py-1 rounded-lg text-sm text-gray-400 hover:text-white hover:bg-white/10 transition">5D</button>
+            <button data-period="1mo" class="period-btn px-3 py-1 rounded-lg text-sm bg-indigo-500/20 text-indigo-400 font-medium">1M</button>
+            <button data-period="3mo" class="period-btn px-3 py-1 rounded-lg text-sm text-gray-400 hover:text-white hover:bg-white/10 transition">3M</button>
+            <button data-period="6mo" class="period-btn px-3 py-1 rounded-lg text-sm text-gray-400 hover:text-white hover:bg-white/10 transition">6M</button>
+            <button data-period="1y" class="period-btn px-3 py-1 rounded-lg text-sm text-gray-400 hover:text-white hover:bg-white/10 transition">1Y</button>
+            <button data-period="5y" class="period-btn px-3 py-1 rounded-lg text-sm text-gray-400 hover:text-white hover:bg-white/10 transition">5Y</button>
+        </div>
+    </div>
+    <div class="relative" style="height: 320px;">
+        <div id="chart-loading" class="absolute inset-0 flex items-center justify-center">
+            <svg class="animate-spin h-8 w-8 text-indigo-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+            </svg>
+        </div>
+        <canvas id="priceChart"></canvas>
+    </div>
+</div>
+
+<!-- Stock Details Grid -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+    <!-- Day Range -->
+    <div class="glass rounded-xl p-5">
+        <h3 class="text-gray-400 text-sm mb-3">Day Range</h3>
+        {% if stock.day_low and stock.day_high %}
+        <div class="flex justify-between text-sm mb-2">
+            <span>{{ "%.2f"|format(stock.day_low) }}</span>
+            <span>{{ "%.2f"|format(stock.day_high) }}</span>
+        </div>
+        <div class="w-full bg-gray-700 rounded-full h-2">
+            {% set range = stock.day_high - stock.day_low %}
+            {% if range > 0 and stock.price %}
+            {% set pct = ((stock.price - stock.day_low) / range * 100)|int %}
+            <div class="bg-gradient-to-r from-red-500 via-yellow-500 to-green-500 h-2 rounded-full" style="width: {{ pct }}%"></div>
+            {% endif %}
+        </div>
+        <div class="text-xs text-gray-500 mt-1 flex justify-between">
+            <span>Low</span><span>High</span>
+        </div>
+        {% else %}
+        <p class="text-gray-500">N/A</p>
+        {% endif %}
+    </div>
+
+    <!-- 52 Week Range -->
+    <div class="glass rounded-xl p-5">
+        <h3 class="text-gray-400 text-sm mb-3">52 Week Range</h3>
+        {% if stock.fifty_two_week_low and stock.fifty_two_week_high %}
+        <div class="flex justify-between text-sm mb-2">
+            <span>{{ "%.2f"|format(stock.fifty_two_week_low) }}</span>
+            <span>{{ "%.2f"|format(stock.fifty_two_week_high) }}</span>
+        </div>
+        <div class="w-full bg-gray-700 rounded-full h-2">
+            {% set range52 = stock.fifty_two_week_high - stock.fifty_two_week_low %}
+            {% if range52 > 0 and stock.price %}
+            {% set pct52 = ((stock.price - stock.fifty_two_week_low) / range52 * 100)|int %}
+            <div class="bg-gradient-to-r from-red-500 via-yellow-500 to-green-500 h-2 rounded-full" style="width: {{ pct52 }}%"></div>
+            {% endif %}
+        </div>
+        <div class="text-xs text-gray-500 mt-1 flex justify-between">
+            <span>Low</span><span>High</span>
+        </div>
+        {% else %}
+        <p class="text-gray-500">N/A</p>
+        {% endif %}
+    </div>
+
+    <!-- Volume -->
+    <div class="glass rounded-xl p-5">
+        <h3 class="text-gray-400 text-sm mb-3">Volume</h3>
+        {% if stock.volume %}
+        <p class="text-2xl font-semibold">{{ "{:,}".format(stock.volume) }}</p>
+        {% else %}
+        <p class="text-gray-500">N/A</p>
+        {% endif %}
+    </div>
+
+    <!-- Market Cap -->
+    <div class="glass rounded-xl p-5">
+        <h3 class="text-gray-400 text-sm mb-3">Market Cap</h3>
+        {% if stock.market_cap %}
+            {% if stock.market_cap >= 1000000000000 %}
+            <p class="text-2xl font-semibold">{{ stock.currency }} {{ "%.2f"|format(stock.market_cap / 1000000000000) }}T</p>
+            {% elif stock.market_cap >= 1000000000 %}
+            <p class="text-2xl font-semibold">{{ stock.currency }} {{ "%.2f"|format(stock.market_cap / 1000000000) }}B</p>
+            {% elif stock.market_cap >= 1000000 %}
+            <p class="text-2xl font-semibold">{{ stock.currency }} {{ "%.2f"|format(stock.market_cap / 1000000) }}M</p>
+            {% else %}
+            <p class="text-2xl font-semibold">{{ stock.currency }} {{ "{:,}".format(stock.market_cap) }}</p>
+            {% endif %}
+        {% else %}
+        <p class="text-gray-500">N/A</p>
+        {% endif %}
+    </div>
+
+    <!-- P/E Ratio -->
+    <div class="glass rounded-xl p-5">
+        <h3 class="text-gray-400 text-sm mb-3">P/E Ratio</h3>
+        {% if stock.pe_ratio %}
+        <p class="text-2xl font-semibold">{{ "%.2f"|format(stock.pe_ratio) }}</p>
+        {% else %}
+        <p class="text-gray-500">N/A</p>
+        {% endif %}
+    </div>
+
+    <!-- EPS -->
+    <div class="glass rounded-xl p-5">
+        <h3 class="text-gray-400 text-sm mb-3">EPS</h3>
+        {% if stock.eps %}
+        <p class="text-2xl font-semibold">{{ stock.currency }} {{ "%.2f"|format(stock.eps) }}</p>
+        {% else %}
+        <p class="text-gray-500">N/A</p>
+        {% endif %}
+    </div>
+
+    <!-- Open -->
+    <div class="glass rounded-xl p-5">
+        <h3 class="text-gray-400 text-sm mb-3">Open</h3>
+        {% if stock.open %}
+        <p class="text-2xl font-semibold">{{ "%.2f"|format(stock.open) }}</p>
+        {% else %}
+        <p class="text-gray-500">N/A</p>
+        {% endif %}
+    </div>
+
+    <!-- Previous Close -->
+    <div class="glass rounded-xl p-5">
+        <h3 class="text-gray-400 text-sm mb-3">Previous Close</h3>
+        {% if stock.previous_close %}
+        <p class="text-2xl font-semibold">{{ "%.2f"|format(stock.previous_close) }}</p>
+        {% else %}
+        <p class="text-gray-500">N/A</p>
+        {% endif %}
+    </div>
+
+    <!-- Dividend Yield -->
+    <div class="glass rounded-xl p-5">
+        <h3 class="text-gray-400 text-sm mb-3">Dividend Yield</h3>
+        {% if stock.dividend_yield %}
+        <p class="text-2xl font-semibold">{{ "%.2f"|format(stock.dividend_yield * 100) }}%</p>
+        {% else %}
+        <p class="text-gray-500">N/A</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Industry Info -->
+{% if stock.sector or stock.industry %}
+<div class="glass rounded-2xl p-6">
+    <h2 class="text-lg font-semibold mb-3">Company Info</h2>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+        {% if stock.sector %}
+        <div>
+            <span class="text-gray-400">Sector:</span>
+            <span class="ml-2 text-white">{{ stock.sector }}</span>
+        </div>
+        {% endif %}
+        {% if stock.industry %}
+        <div>
+            <span class="text-gray-400">Industry:</span>
+            <span class="ml-2 text-white">{{ stock.industry }}</span>
+        </div>
+        {% endif %}
+        <div>
+            <span class="text-gray-400">Market:</span>
+            <span class="ml-2 text-white">{{ stock.country }}</span>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const COUNTRY = "{{ country }}";
+    const TICKER = "{{ stock.ticker }}";
+
+    let priceChart = null;
+
+    async function loadChart(period = '1mo') {
+        const loading = document.getElementById('chart-loading');
+        loading.classList.remove('hidden');
+
+        try {
+            const res = await fetch(`/api/history/${COUNTRY}/${TICKER}?period=${period}`);
+            if (!res.ok) throw new Error('No data');
+            const data = await res.json();
+
+            if (data.error) throw new Error(data.error);
+
+            const ctx = document.getElementById('priceChart').getContext('2d');
+
+            const prices = data.prices;
+            const isUp = prices[prices.length - 1] >= prices[0];
+            const lineColor = isUp ? 'rgb(74, 222, 128)' : 'rgb(248, 113, 113)';
+            const bgColor = isUp ? 'rgba(74, 222, 128, 0.1)' : 'rgba(248, 113, 113, 0.1)';
+
+            if (priceChart) {
+                priceChart.destroy();
+            }
+
+            priceChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: data.dates,
+                    datasets: [{
+                        label: 'Price',
+                        data: prices,
+                        borderColor: lineColor,
+                        backgroundColor: bgColor,
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.3,
+                        pointRadius: 0,
+                        pointHoverRadius: 5,
+                        pointHoverBackgroundColor: lineColor,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        intersect: false,
+                        mode: 'index',
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                            titleColor: '#94a3b8',
+                            bodyColor: '#fff',
+                            bodyFont: { size: 14, weight: 'bold' },
+                            padding: 12,
+                            cornerRadius: 8,
+                            displayColors: false,
+                            callbacks: {
+                                label: (ctx) => `{{ stock.currency }} ${ctx.parsed.y.toFixed(2)}`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { color: 'rgba(255,255,255,0.05)' },
+                            ticks: {
+                                color: '#64748b',
+                                maxTicksLimit: 8,
+                                font: { size: 11 }
+                            }
+                        },
+                        y: {
+                            grid: { color: 'rgba(255,255,255,0.05)' },
+                            ticks: {
+                                color: '#64748b',
+                                font: { size: 11 },
+                                callback: (val) => val.toFixed(2)
+                            }
+                        }
+                    }
+                }
+            });
+        } catch (e) {
+            console.error('Chart error:', e);
+        } finally {
+            loading.classList.add('hidden');
+        }
+    }
+
+    // Period button handlers
+    document.querySelectorAll('.period-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.period-btn').forEach(b => {
+                b.className = 'period-btn px-3 py-1 rounded-lg text-sm text-gray-400 hover:text-white hover:bg-white/10 transition';
+            });
+            btn.className = 'period-btn px-3 py-1 rounded-lg text-sm bg-indigo-500/20 text-indigo-400 font-medium';
+            loadChart(btn.dataset.period);
+        });
+    });
+
+    // Load chart on page load
+    loadChart('1mo');
+</script>
+{% endblock %}

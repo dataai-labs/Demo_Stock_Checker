@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+
+{% block title %}StockPulse - Global Stock Checker{% endblock %}
+
+{% block content %}
+<div class="text-center mb-12 mt-8">
+    <h1 class="text-4xl sm:text-5xl font-bold mb-4">
+        <span class="bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400 bg-clip-text text-transparent">
+            Global Stock Checker
+        </span>
+    </h1>
+    <p class="text-gray-400 text-lg max-w-2xl mx-auto">
+        Select a country, search by company name or ticker symbol, and get real-time stock data from markets worldwide.
+    </p>
+</div>
+
+<div class="max-w-2xl mx-auto">
+    <!-- Country Selector -->
+    <div class="mb-6">
+        <label for="country-select" class="block text-sm font-medium text-gray-300 mb-2">
+            Select Market
+        </label>
+        <select id="country-select"
+                class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition appearance-none cursor-pointer text-lg">
+            {% for country in countries %}
+            <option value="{{ country.code }}" {% if country.code == 'US' %}selected{% endif %}
+                    class="bg-gray-800 text-white">
+                {{ country.name }}
+            </option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <!-- Search Input -->
+    <div class="relative mb-4">
+        <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+            <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+            </svg>
+        </div>
+        <input type="text" id="search-input"
+               placeholder="Search by company name or ticker..."
+               class="w-full bg-white/5 border border-white/10 rounded-xl pl-12 pr-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition text-lg"
+               autocomplete="off">
+        <div id="loading-spinner" class="absolute inset-y-0 right-0 pr-4 flex items-center hidden">
+            <svg class="animate-spin h-5 w-5 text-indigo-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+            </svg>
+        </div>
+    </div>
+
+    <p class="text-gray-500 text-sm mb-6">
+        <span id="result-count"></span>
+        <span class="text-gray-600">Tip: Leave search empty to browse all available tickers</span>
+    </p>
+
+    <!-- Search Results -->
+    <div id="search-results" class="space-y-2">
+        <!-- Results populated by JS -->
+    </div>
+
+    <!-- Empty State -->
+    <div id="empty-state" class="text-center py-16 hidden">
+        <svg class="w-16 h-16 text-gray-600 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        </svg>
+        <p class="text-gray-500 text-lg">No stocks found matching your search</p>
+        <p class="text-gray-600 text-sm mt-1">Try a different keyword or ticker symbol</p>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% endblock %}
